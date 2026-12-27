@@ -8,7 +8,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh dev.sh
-      - run: curl -fsS --retry 20 --retry-connrefused --retry-delay 2 http://localhost:8090/health
+      - name: Wait for Ktor readiness
+        run: |
+          for attempt in {1..30}; do
+            if curl --max-time 3 -fsS http://127.0.0.1:8090/health | grep -qx ok; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps
+          docker compose logs --tail=60 api
+          exit 1
       - run: python3 smoke.py
       - if: always()
         run: docker compose down -v
